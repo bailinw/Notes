@@ -538,7 +538,8 @@
   }
   .sheet-head span { font-size: 17px; font-weight: 600; }
   .sheet-head button { color: var(--blue); font-size: 16px; }
-  .sheet-list { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .sheet-list { overflow-y: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; -ms-overflow-style: none; }
+  .sheet-list::-webkit-scrollbar { display: none; }
   .sheet-group { font-size: 12px; color: var(--label-3); padding: 10px 4px 6px; }
   .sheet-item {
     padding: 12px;
@@ -946,6 +947,431 @@
       80% { transform: translateY(-2vh) translateX(6px); transform: translateY(-2dvh) translateX(6px); }
     }
   }
+
+  /* ============ 笔记列表重构 ============ */
+  :root {
+    --bg-base: #0d0e12;
+    --fg-title: #f2f2f2;
+    --fg-dim: #7a7a83;
+    --fg-darker: #5a5a63;
+    --font-rounded: "SF Pro Rounded", "Nunito", "Varela Round", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  body {
+    font-family: var(--font-rounded);
+    background: linear-gradient(160deg, #141419 0%, #0d0e12 100%);
+  }
+
+  .page-head h1 {
+    font-size: 24px; font-weight: 800; color: var(--fg-title);
+  }
+  .search {
+    background: rgba(255, 255, 255, 0.05); border: none; border-radius: 12px;
+  }
+
+  /* 列表与条目（仅作用于笔记列表，避免影响设定列表） */
+  #notesList {
+    display: flex; flex-direction: column; gap: 48px; margin-top: 10px;
+  }
+  #notesList .note {
+    display: flex; gap: 20px; align-items: center;
+    background: none !important; padding: 0 !important; border: none !important;
+    box-shadow: none !important; transform: none !important;
+  }
+  #notesList .note:active { opacity: 0.6; }
+
+  .note-meta-left {
+    flex: 0 0 48px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 8px;
+  }
+  .note-icon svg {
+    width: 26px; height: 26px; stroke: var(--fg-dim);
+    fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .note-date {
+    font-size: 10px; font-weight: 700; color: var(--fg-darker); text-transform: uppercase;
+  }
+
+  .note-content { flex: 1; min-width: 0; }
+  #notesList .note-title {
+    font-size: 18px; font-weight: 800; color: var(--fg-title); margin-bottom: 6px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .note-author { font-size: 14px; color: var(--fg-dim); margin-bottom: 8px; font-weight: 600; }
+  .note-desc {
+    font-size: 14px; color: var(--fg-darker); line-height: 1.6;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow: hidden; margin-bottom: 12px; font-weight: 500;
+  }
+  .note-footer {
+    display: flex; justify-content: space-between; font-size: 13px; color: var(--fg-dim); font-weight: 600;
+  }
+
+  /* 右下角磨砂圆形 FAB */
+  .fab {
+    position: fixed; right: 24px; bottom: calc(76px + var(--safe-bottom));
+    width: 60px; height: 60px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    display: flex; justify-content: center; align-items: center;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    z-index: 20;
+  }
+  .fab svg {
+    width: 28px; height: 28px; stroke: var(--fg-title); stroke-width: 2.5; stroke-linecap: round;
+  }
+
+  /* ====== 极简暗色笔记 UI 重构（覆盖层） ====== */
+  :root {
+    --fg-title: #f2f2f2;
+    --fg-dim: #7a7a83;
+    --fg-darker: #5a5a63;
+    --font-rounded: "SF Pro Rounded", "Nunito", "Varela Round", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  body { font-family: var(--font-rounded) !important; background: linear-gradient(160deg, #141419 0%, #0d0e12 100%) !important; }
+  /* 隐藏全局滚动条 */
+  html { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+  html::-webkit-scrollbar { display: none !important; }
+  body { scrollbar-width: none !important; -ms-overflow-style: none !important; }
+  body::-webkit-scrollbar { display: none !important; }
+  /* 解除 #app 对 fixed 后代的包含块锁定（filter:blur(0) 与 will-change:filter 都会让 fixed 相对于 #app 而非视口） */
+  #app.app-visible { filter: none !important; -webkit-filter: none !important; will-change: auto !important; }
+  #systemNotes::before {
+    content: ''; position: fixed; top: -10%; right: -20%; width: 80vw; height: 80vw;
+    background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 60%);
+    filter: blur(40px); pointer-events: none; z-index: -1;
+  }
+
+  /* ====== 顶部导航 ====== */
+  #systemNotes .page-head {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: calc(24px + var(--safe-top, 0px)) 0 24px; background: none; border: none;
+  }
+  #systemNotes .page-head h1 {
+    font-size: 20px !important; font-weight: 800 !important; color: var(--fg-title) !important;
+    display: flex; align-items: center; gap: 10px; margin: 0 !important; letter-spacing: 0 !important;
+  }
+  #systemNotes .page-head h1::before {
+    content: ''; display: inline-block; width: 26px; height: 26px;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' stroke='%23f2f2f2' stroke-width='2.5' stroke-linecap='round' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  #systemNotes .count { display: none; }
+
+  /* ====== 搜索框 ====== */
+  #systemNotes .search {
+    background: rgba(255,255,255,0.05) !important; border-radius: 12px !important;
+    height: 44px !important; margin: 0 0 40px 0 !important; padding: 0 16px !important;
+    display: flex; align-items: center; border: none !important;
+  }
+  #systemNotes .search svg { display: none; }
+  #systemNotes .search::before {
+    content: ''; display: inline-block; width: 26px; height: 26px; margin-right: 10px;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' stroke='%23f2f2f2' stroke-width='2.5' stroke-linecap='round' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='M21 21l-4.3-4.3'/%3E%3C/svg%3E") center/contain no-repeat;
+  }
+  #systemNotes .search input { font-size: 15px !important; padding: 0 !important; color: #fff; }
+  #systemNotes .search input::placeholder { color: var(--fg-darker); }
+
+  /* ====== 笔记列表 ====== */
+  #systemNotes .notes { display: flex; flex-direction: column; gap: 48px; margin-top: 10px; }
+  #systemNotes .note {
+    display: flex !important; gap: 20px; align-items: center;
+    background: none !important; padding: 0 !important; border: none !important;
+    box-shadow: none !important; transform: none !important;
+  }
+  #systemNotes .note:active { opacity: 0.6; transform: none !important; }
+
+  #systemNotes .note-meta-left { flex: 0 0 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+  #systemNotes .note-icon { display: flex; justify-content: center; align-items: center; }
+  #systemNotes .note-icon svg { width: 26px; height: 26px; stroke: var(--fg-dim); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  #systemNotes .note-date { font-size: 10px; font-weight: 700; color: var(--fg-darker); text-transform: uppercase; }
+
+  #systemNotes .note-content { flex: 1; min-width: 0; }
+  #systemNotes .note-title { font-size: 18px; font-weight: 800; color: var(--fg-title); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #systemNotes .note-author { font-size: 14px; color: var(--fg-dim); margin-bottom: 8px; font-weight: 600; }
+  #systemNotes .note-desc { font-size: 14px; color: var(--fg-darker); line-height: 1.6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 12px; font-weight: 500; }
+  #systemNotes .note-footer { display: flex; justify-content: space-between; font-size: 13px; color: var(--fg-dim); font-weight: 600; }
+  #systemNotes .note-more { letter-spacing: 2px; font-weight: 800; font-size: 16px; }
+
+  /* ====== 悬浮按钮 FAB ====== */
+  #fab {
+    position: fixed !important; right: 24px !important; bottom: calc(76px + var(--safe-bottom, 0px)) !important;
+    width: 60px !important; height: 60px !important; border-radius: 50% !important;
+    background: rgba(255, 255, 255, 0.1) !important; border: 1px solid rgba(255, 255, 255, 0.1) !important;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    display: flex; justify-content: center; align-items: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.15) !important;
+    z-index: 20; transform: none !important; left: auto !important; top: auto !important;
+  }
+  #fab svg { width: 28px; height: 28px; stroke: var(--fg-title); stroke-width: 2.5; stroke-linecap: round; }
+
+  /* ====== 底部导航栏 ====== */
+  .tabbar {
+    position: fixed !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+    background: rgba(13, 14, 18, 0.85) !important; backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-top: 1px solid rgba(255,255,255,0.04) !important; height: calc(56px + var(--safe-bottom, 0px)) !important;
+  }
+  .tabbar button { position: relative; color: var(--fg-darker) !important; font-size: 11px; font-weight: 600; }
+  .tabbar button.active { color: var(--fg-title) !important; }
+  .tabbar button.active::after {
+    content: ''; position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 18px; height: 3px;
+    background: var(--fg-title); border-radius: 0 0 3px 3px; box-shadow: 0 0 8px rgba(255,255,255,0.4);
+  }
+  .tabbar svg { width: 24px !important; height: 24px !important; stroke-width: 2 !important; }
+
+/* ========================================= */
+/* ====== 沉浸式书页背景系统 (全局适配) ====== */
+/* ========================================= */
+
+/* 1. 暗色桌面环境与右上角主光源 */
+html {
+  background-color: #050505 !important;
+}
+body {
+  background-color: #050505 !important;
+  /* 右上角微光晕 */
+  background-image: radial-gradient(circle at 80% -10%, rgba(255, 245, 220, 0.06) 0%, transparent 50%) !important;
+  background-attachment: fixed;
+}
+
+/* 2. 主容器 (#app) 变为书页 */
+#app {
+  position: relative;
+  /* 手机端铺满 */
+  width: 100%;
+  min-height: 100vh;
+  margin: 0 auto;
+  
+  /* 纸张底色：带一点极暗的灰褐色 */
+  background-color: #131313;
+  background-image: linear-gradient(135deg, #161616 0%, #111111 100%);
+  
+  /* 核心：模拟纸张弯曲与厚度 */
+  box-shadow: 
+    /* 内部：左侧装订线阴影 */
+    inset 20px 0 30px -20px rgba(0,0,0,0.8),
+    /* 内部：右侧微弱受光 */
+    inset -1px 0 2px rgba(255,255,255,0.03);
+    
+  overflow: hidden;
+  transition: box-shadow 0.3s ease, border-radius 0.3s ease, margin 0.3s ease;
+}
+
+/* 3. 左侧书脊装订线阴影 (绝对定位覆盖) */
+#app::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  width: 40px;
+  background: linear-gradient(90deg, rgba(0,0,0,0.6) 0%, transparent 100%);
+  z-index: 1; /* 低于弹窗和底栏，高于普通内容 */
+  pointer-events: none;
+}
+
+/* 4. 极细微的纸张噪点纹理 (覆盖全局) */
+#app::after {
+  content: '';
+  position: fixed; /* 全局覆盖 */
+  inset: 0;
+  z-index: 999; /* 最顶层，但不影响点击 */
+  opacity: 0.035; /* 极低的透明度，提供颗粒感 */
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+}
+
+/* 5. 电脑端适配：居中、圆角、桌面投影 */
+@media (min-width: 720px) {
+  body {
+    /* 桌面端居中布局 */
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 0;
+  }
+  
+  #app {
+    width: 100%;
+    max-width: 720px; /* 匹配你原项目的最大宽度 */
+    min-height: calc(100vh - 80px); /* 上下留出桌面边距 */
+    border-radius: 6px; /* 微圆角，像一本精装书 */
+    
+    /* 桌面端更强的阴影，模拟厚度 */
+    box-shadow: 
+      inset 20px 0 30px -20px rgba(0,0,0,0.8),
+      inset -1px 0 2px rgba(255,255,255,0.03),
+      0 0 40px rgba(0,0,0,0.8),
+      0 15px 35px rgba(0,0,0,0.6),  /* 书本厚度 */
+      0 25px 50px rgba(0,0,0,0.4);  /* 底层晕影 */
+  }
+
+  /* 修复电脑端原本固定定位元素的错位问题 */
+  /* 底栏居中 */
+  .tabbar {
+    max-width: 720px;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    border-bottom-left-radius: 6px;
+    border-bottom-right-radius: 6px;
+  }
+  
+  /* 编辑页居中 */
+  .editor {
+    max-width: 720px !important;
+    left: 50% !important;
+    transform: translateX(calc(-50% + 100vw)) !important;
+  }
+  .editor.open {
+    transform: translateX(-50%) !important;
+  }
+
+  /* 悬浮按钮位置修正 */
+  .fab {
+    right: calc(50% - 360px + 20px) !important; 
+    bottom: 80px !important;
+  }
+}
+
+/* ========================================= */
+/* ====== 实体书页背景系统 (全局适配) ====== */
+/* ========================================= */
+
+/* 1. 桌面环境（手机端默认填满） */
+html, body {
+  background-color: #040405 !important;
+  overflow: hidden; /* 防止全局滚动 */
+}
+
+/* 2. 主应用容器 (#app) 充当书页 */
+#app {
+  position: relative;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 580px; /* 收窄宽度，更像书 */
+  height: 100vh;    /* 固定高度，让内部滚动 */
+  background-color: #161618;
+  /* 物理光影：强光、下角褶皱、纸张底色 */
+  background-image: 
+    radial-gradient(circle at 0% 0%, rgba(255,255,255,0.15) 0%, rgba(255,255,255,0.04) 35%, transparent 60%),
+    linear-gradient(to top left, rgba(0,0,0,0.2) 0%, transparent 25%, rgba(255,255,255,0.02) 35%, transparent 45%),
+    linear-gradient(to left, rgba(255,255,255,0.03) 0%, transparent 15%),
+    linear-gradient(135deg, #1d1d20 0%, #151517 100%) !important;
+  overflow: hidden;
+  transition: all 0.3s ease;
+}
+
+/* 3. 左手中缝阴影 (绝对定位，不影响内容) */
+#app::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; bottom: 0;
+  width: 50px;
+  background: linear-gradient(90deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.2) 30px, transparent 50px);
+  z-index: 10;
+  pointer-events: none;
+}
+
+/* 4. 纸张颗粒噪点 (覆盖全页) */
+#app::after {
+  content: '';
+  position: absolute; inset: 0;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  mix-blend-mode: overlay;
+  z-index: 15;
+  pointer-events: none;
+}
+
+/* 5. 短书签绳 (深灰) */
+.binding-rope {
+  position: absolute;
+  top: 0; left: 18px; 
+  height: 55%; 
+  width: 5px;
+  z-index: 20; /* 在噪点和中缝之上 */
+  background: linear-gradient(90deg, #111, #3a3a3a, #111);
+  box-shadow: 2px 2px 6px rgba(0,0,0,0.7);
+  border-radius: 0 0 3px 3px;
+  pointer-events: none;
+}
+.binding-rope::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(ellipse at center, rgba(255,255,255,0.08) 0%, transparent 70%);
+  background-size: 6px 50px;
+  background-repeat: repeat-y;
+}
+
+/* 6. 页面内部滚动区（原本的 .page） */
+.page {
+  position: relative;
+  z-index: 5; /* 在阴影之上 */
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 16px calc(120px + 49px + var(--safe-bottom)) !important;
+  /* 隐藏滚动条 */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.page::-webkit-scrollbar { display: none; }
+
+/* ========================================= */
+/* ====== 电脑端特调 (书本靠右、桌面延展) ====== */
+/* ========================================= */
+@media (min-width: 720px) {
+  body {
+    display: flex;
+    justify-content: flex-end; /* 整体靠右 */
+    align-items: center;
+    /* 桌面微光 */
+    background-image: 
+      radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.04) 0%, transparent 50%),
+      radial-gradient(circle at 50% 50%, #08080a 0%, #020202 100%) !important;
+    padding: 4vh 4vw 4vh 0;
+  }
+
+  #app {
+    height: 92vh; /* 电脑端不占满，露出桌面 */
+    max-width: 580px;
+    border-radius: 0 8px 8px 0; /* 右侧圆角 */
+    /* 右侧厚重的书页边缘与投影 */
+    box-shadow: 
+      1px 1px 0px #222225, 
+      2px 2px 0px #1d1d20,
+      3px 3px 0px #18181a,
+      4px 4px 0px #131315,
+      5px 5px 0px #0e0e10,
+      15px 25px 50px rgba(0,0,0,0.8),
+      30px 45px 100px rgba(0,0,0,0.6) !important;
+  }
+
+  /* 修复底栏和悬浮按钮的位置，让它们对齐书页 */
+  .tabbar {
+    width: 580px !important;
+    left: auto !important;
+    right: 4vw !important;
+    border-radius: 0 0 8px 0; /* 贴合书页右下角 */
+    background: rgba(22, 22, 24, 0.85) !important; /* 匹配书页底色 */
+  }
+
+  .fab {
+    right: calc(4vw + 20px) !important; 
+    bottom: calc(24px + 49px + var(--safe-bottom)) !important;
+  }
+  
+  /* 编辑器弹窗在电脑端也限制宽度并居中，保留书页感 */
+  .editor {
+    max-width: 580px !important;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(calc(-50% + 100vw)) !important; /* 隐藏状态 */
+    border-radius: 0 8px 8px 0;
+  }
+  .editor.open {
+    transform: translateX(-50%) !important;
+  }
+}
 </style>
 </head>
 <body>
@@ -996,16 +1422,16 @@
 
 <div id="app">
 
+  <div class="binding-rope"></div>
+
   <!-- ===================== 笔记体系 ===================== -->
   <div class="page system-page active" id="systemNotes">
     <header class="page-head">
-      <h1>笔记</h1>
+      <h1>全部</h1>
+      <span class="count" id="count"></span>
     </header>
 
     <div class="search">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M10 3.5a6.5 6.5 0 1 0 4.06 11.58l3.68 3.68a1 1 0 0 0 1.42-1.42l-3.68-3.68A6.5 6.5 0 0 0 10 3.5Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z"/>
-      </svg>
       <input id="notesSearch" type="search" placeholder="搜索" autocomplete="off" autocapitalize="off" spellcheck="false" />
     </div>
 
@@ -1046,18 +1472,16 @@
   </div>
 
   <button class="fab" id="fab" aria-label="新建">
-    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>
-    </svg>
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-linecap="round" fill="none" stroke="currentColor"/></svg>
   </button>
 
   <nav class="tabbar" id="tabbar">
     <button data-system="notes" class="active">
-      <svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg>
       <span>笔记</span>
     </button>
     <button data-system="library">
-      <svg viewBox="0 0 24 24"><path d="M4 6h7v14H4zM13 6h7v14h-7z"/></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 6h7v14H4zM13 6h7v14h-7z"/></svg>
       <span>设定</span>
     </button>
   </nav>

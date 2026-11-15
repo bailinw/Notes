@@ -25,38 +25,34 @@
     }
 
     notesEmptyEl.classList.remove('show');
-    var frag = document.createDocumentFragment();
-    list.forEach(function (note) { frag.appendChild(OC.renderNoteCard(note)); });
-    notesListEl.innerHTML = '';
-    notesListEl.appendChild(frag);
+    notesListEl.innerHTML = list.map(OC.renderNoteCard).join('');
   };
 
   OC.renderNoteCard = function (note) {
-    var card = document.createElement('article');
-    card.className = 'note';
-    card.dataset.id = note.id;
+    var body = note.body || '';
+    var date = new Date(note.updatedAt || note.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-    var head = document.createElement('div');
-    head.className = 'note-head';
-
-    var title = document.createElement('div');
-    title.className = 'note-title' + (note.title ? '' : ' untitled');
-    title.textContent = note.title || '新建笔记';
-
-    var time = document.createElement('div');
-    time.className = 'note-time';
-    time.textContent = OC.formatTime(note.updatedAt);
-
-    head.appendChild(title);
-    head.appendChild(time);
-
-    var preview = document.createElement('p');
-    preview.className = 'note-preview';
-    preview.innerHTML = OC.renderBodyPreview(note.body, note.mentions);
-
-    card.appendChild(head);
-    card.appendChild(preview);
-    return card;
+    return '<div class="note" data-id="' + OC.esc(note.id) + '">' +
+      '<div class="note-meta-left">' +
+        '<div class="note-icon">' +
+          '<svg viewBox="0 0 24 24">' +
+            '<path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/>' +
+            '<line x1="16" y1="8" x2="2" y2="22"/>' +
+            '<line x1="17.5" y1="15" x2="9" y2="15"/>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="note-date">' + date + '</div>' +
+      '</div>' +
+      '<div class="note-content">' +
+        '<div class="note-title">' + OC.esc(note.title || '无标题') + '</div>' +
+        '<div class="note-author">OC 数据库 / 设定</div>' +
+        '<div class="note-desc">' + (OC.renderBodyPreview(body, note.mentions) || '暂无内容...') + '</div>' +
+        '<div class="note-footer">' +
+          '<span class="note-words">' + body.length + ' 字</span>' +
+          '<span class="note-more">...</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   };
 
   OC.renderBodyPreview = function (body, mentions) {

@@ -900,10 +900,11 @@
 
   async function finish(data, error, val) {
     if (!error && data) {
-      // 后台静默加载数据，app 保持 opacity:0 不可见
+      // 先把底层（书页）显示出来，以便锁屏模糊退场时透出内容
       const appEl = document.getElementById('app');
       if (appEl) {
         appEl.style.display = 'block';
+        appEl.style.opacity = '1';
       }
       await bootApp();
 
@@ -913,12 +914,12 @@
       btnProgress.style.width = '80px';
 
       setTimeout(function () {
-        // 锁屏淡出（此时 app 仍不可见）
+        // 锁屏淡出（此时书页已在底层显示，模糊退场可透出内容）
         lockScreen.classList.remove('entered');
         lockScreen.classList.add('leaving');
         setTimeout(function () {
           lockScreen.style.display = 'none';
-          // 锁屏消失后，app 淡入（opacity 0→1 + blur 8px→0）
+          // 锁屏消失后，app 锐化（blur 8px→0）
           if (appEl) appEl.classList.add('app-visible');
         }, 800);
       }, 400);

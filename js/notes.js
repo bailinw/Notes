@@ -25,14 +25,15 @@
     }
 
     notesEmptyEl.classList.remove('show');
-    notesListEl.innerHTML = list.map(OC.renderNoteCard).join('');
+    notesListEl.innerHTML = list.map(function (n, i) { return OC.renderNoteCard(n, i); }).join('');
   };
 
-  OC.renderNoteCard = function (note) {
+  OC.renderNoteCard = function (note, idx) {
     var body = note.body || '';
     var date = new Date(note.updatedAt || note.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    var delay = Math.min(idx || 0, 12) * 30;
 
-    return '<div class="note" data-id="' + OC.esc(note.id) + '">' +
+    return '<div class="note" style="animation-delay:' + delay + 'ms" data-id="' + OC.esc(note.id) + '">' +
       '<div class="note-meta-left">' +
         '<div class="note-icon">' +
           '<svg viewBox="0 0 24 24">' +

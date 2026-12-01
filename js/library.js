@@ -44,7 +44,7 @@
 
     emptyEl.classList.remove('show');
     var frag = document.createDocumentFragment();
-    filtered.forEach(function (item) { frag.appendChild(OC.renderCard(item)); });
+    filtered.forEach(function (item, i) { frag.appendChild(OC.renderCard(item, i)); });
     notesEl.innerHTML = '';
     notesEl.appendChild(frag);
   };
@@ -72,10 +72,11 @@
     return list;
   };
 
-  OC.renderCard = function (item) {
+  OC.renderCard = function (item, idx) {
     var card = document.createElement('article');
     card.className = 'note';
     card.dataset.id = item.id;
+    card.style.animationDelay = Math.min(idx || 0, 12) * 30 + 'ms';
 
     var head = document.createElement('div');
     head.className = 'note-head';

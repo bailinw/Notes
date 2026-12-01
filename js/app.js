@@ -442,15 +442,24 @@
   }
 
   function showEditor(rec) {
+    // 预渲染：在动画开始前完成内容布局与撑高，避免动画首帧重排卡顿
+    autoGrowAll();
+    if (state.editorMode === 'note') autoGrowNote();
+
     editorEl.classList.add('open');
     editorEl.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     if (rec) updateMeta(rec);
-    requestAnimationFrame(() => {
-      autoGrowAll();
-      if (state.editorMode === 'note') autoGrowNote();
-      const first = formBody.querySelector('input, textarea, select');
-      if (first && !rec) setTimeout(() => first.focus(), 320);
+
+    // 动画结束后再启用毛玻璃，避免 backdrop-filter blur 与 transform 抢帧
+    clearTimeout(editorEl._glassTimer);
+    editorEl._glassTimer = setTimeout(function () {
+      editorEl.classList.add('glassed');
+    }, 320);
+
+    requestAnimationFrame(function () {
+      var first = formBody.querySelector('input, textarea, select');
+      if (first && !rec) setTimeout(function () { first.focus(); }, 340);
     });
   }
 
@@ -466,9 +475,13 @@
     } catch (e) {
       console.warn('退出时保存失败:', e);
     }
+    // 先关毛玻璃，再跑退场动画，避免 blur 与 transform 抢帧
+    clearTimeout(editorEl._glassTimer);
+    editorEl.classList.remove('glassed');
     editorEl.classList.remove('open');
     editorEl.setAttribute('aria-hidden', 'true');
-    document.body.style.overflow = '';
+    // 等退场动画结束再恢复滚动，避免滚动条跳变打断动画
+    setTimeout(function () { document.body.style.overflow = ''; }, 320);
     state.libraryEditing = null;
     state.noteEditing = null;
     state.editorMode = null;
@@ -900,29 +913,27 @@
 
   async function finish(data, error, val) {
     if (!error && data) {
-      // 先把底层（书页）显示出来，以便锁屏模糊退场时透出内容
       const appEl = document.getElementById('app');
-      if (appEl) {
-        appEl.style.display = 'block';
-        appEl.style.opacity = '1';
-      }
-      await bootApp();
 
-      // 数据加载完毕，显示成功
+      // 1. 立即反馈成功，不被数据加载阻塞
       btnWrap.className = 'enter-btn-wrap success';
       unlockBtn.textContent = 'ACCESS GRANTED';
       btnProgress.style.width = '80px';
 
+      // 2. 后台静默启动数据（不 await），就绪后自动渲染，不拖慢动画
+      bootApp().catch(function (e) { console.warn('启动失败', e); });
+
+      // 3. 短暂展示成功文字，随后锁屏淡出 与 主界面拉焦 同帧触发（交叉溶解，无死帧空档）
       setTimeout(function () {
-        // 锁屏淡出（此时书页已在底层显示，模糊退场可透出内容）
+        document.body.classList.remove('locked');
         lockScreen.classList.remove('entered');
         lockScreen.classList.add('leaving');
+        if (appEl) appEl.classList.add('app-visible');
+        // 4. 锁屏动画结束后从布局移除，避免拦截点击
         setTimeout(function () {
           lockScreen.style.display = 'none';
-          // 锁屏消失后，app 锐化（blur 8px→0）
-          if (appEl) appEl.classList.add('app-visible');
-        }, 800);
-      }, 400);
+        }, 650);
+      }, 380);
     } else {
       const isNetwork = error && (
         error.name === 'AuthRetryableFetchError' ||
@@ -972,6 +983,7 @@
   (async function () {
     await sb.auth.signOut();
     localStorage.removeItem('oc-db-cache');
+    document.body.classList.add('locked');
     lockScreen.style.display = '';
     pwdInput.focus();
   })();

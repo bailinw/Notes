@@ -67,7 +67,7 @@
     '\t\tfloat edge = .005+.05*min(.5*abs(fi-5.-dof),1.);\n' +
     '\t\tacc += vec3(smoothstep(edge,-edge,d)*(r.x/(1.+.02*fi*DEPTH)));\n' +
     '\t}\n' +
-    '\tfragColor = vec4(vec3(acc), clamp(acc.r, 0.0, 1.0));\n' +
+    '\tfragColor = vec4(vec3(acc), 1.0);\n' +
     '}\n' +
     'void main() { mainImage(fragColor, gl_FragCoord.xy); }\n';
 

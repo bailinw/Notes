@@ -89,18 +89,19 @@
     position: absolute; inset: 0;
     background-image: var(--app-bg-image);
     background-size: cover; background-position: center;
-    filter: blur(7px) saturate(1.05) brightness(.5) contrast(1.05);
+    filter: blur(7px) saturate(1.05) brightness(.72) contrast(1.05);
     opacity: .95;
   }
   #bgCanvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    mix-blend-mode: screen;
   }
   .bg-vignette {
     position: absolute; inset: 0; pointer-events: none;
     background: transparent;
   }
   /* 无 WebGL 时只显示静态模糊图（js/bg-snow.js 给 body 加 .no-webgl） */
-  body.no-webgl .bg-fallback { opacity: .95; filter: blur(10px) saturate(1.05) brightness(.6) contrast(1.05); }
+  body.no-webgl .bg-fallback { opacity: .95; filter: blur(10px) saturate(1.05) brightness(.78) contrast(1.05); }
 
   /* ============ 主容器 ============ */
   #app {

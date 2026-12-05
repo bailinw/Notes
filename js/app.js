@@ -773,6 +773,9 @@
   const indicatorWrap = document.getElementById('indicatorWrap');
   const btnProgress = document.getElementById('btnProgress');
 
+  const ENTER_ICON = '<svg class="enter-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const CHECK_ICON = '<svg class="enter-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 10 17l9-10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   const HIDDEN_EMAIL = 'user@myoc.com';
   let appStarted = false;
   let authState = 'idle';
@@ -917,7 +920,7 @@
 
       // 1. 立即反馈成功，不被数据加载阻塞
       btnWrap.className = 'enter-btn-wrap success';
-      unlockBtn.textContent = 'ACCESS GRANTED';
+      unlockBtn.innerHTML = CHECK_ICON;
       btnProgress.style.width = '80px';
 
       // 2. 后台静默启动数据（不 await），就绪后自动渲染，不拖慢动画
@@ -954,12 +957,12 @@
       setTimeout(function () {
         sysMain.classList.remove('shake');
         btnWrap.className = 'enter-btn-wrap';
-        unlockBtn.textContent = '进入系统';
+        unlockBtn.innerHTML = ENTER_ICON;
         pwdInput.value = '';
         pwdInput.focus();
 
         btnProgress.style.transition = 'none';
-        btnProgress.style.width = '0px';
+        btnProgress.style.width = '';
         indicatorWrap.classList.remove('hide-blur');
 
         setTimeout(function () {

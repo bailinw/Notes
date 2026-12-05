@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 <meta name="theme-color" content="#0a0b0e" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="笔记" />
 <title>笔记</title>
@@ -13,11 +14,11 @@
   /* ============ 主题变量（Lume 配色） ============ */
   /*
     想替换背景图：只改下面这一行，纯 CSS：
-      --app-bg-image: url("bg/rain.jpg");  →  url("你的图片.jpg")
-    WebGL 水珠会自动用这张图当纹理；不支持 WebGL 的设备退化为模糊静态图。
+      --app-bg-image: url("bg/winter.jpg");  →  url("你的图片.jpg")
+    飘雪画布以透明方式叠加在这张图之上；不支持 WebGL 的设备退化为模糊静态图。
   */
   :root {
-    --app-bg-image: url("bg/rain.jpg");
+    --app-bg-image: url("bg/winter.jpg");
 
     --bg: #0e0e0e;                /* Lume --color-background */
     --surface: #131313;
@@ -79,35 +80,33 @@
   input[type="search"]::-webkit-search-cancel-button,
   input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; }
 
-  /* ============ 背景：WebGL 雨滴水珠（Lume 风） + 静态兜底 ============ */
+  /* ============ 背景：WebGL 飘雪（叠加在背景图上） + 静态兜底 ============ */
   .bg {
     position: fixed; inset: 0; z-index: 0; overflow: hidden;
     background: var(--bg);
   }
   .bg-fallback {
-    position: absolute; inset: -24px;
+    position: absolute; inset: 0;
     background-image: var(--app-bg-image);
     background-size: cover; background-position: center;
-    filter: blur(6px) saturate(1.05) brightness(.9);
-    transform: scale(1.08);
-    opacity: .85;
+    filter: blur(7px) saturate(1.05) brightness(.5) contrast(1.05);
+    opacity: .95;
   }
   #bgCanvas {
     position: absolute; inset: 0; width: 100%; height: 100%; display: block;
   }
   .bg-vignette {
     position: absolute; inset: 0; pointer-events: none;
-    background:
-      radial-gradient(120% 90% at 50% 38%, transparent 35%, rgba(0, 0, 0, 0.55) 100%),
-      linear-gradient(180deg, rgba(0, 0, 0, 0.25) 0%, rgba(0, 0, 0, 0.45) 100%);
+    background: transparent;
   }
-  /* 无 WebGL 时只显示静态模糊图（js/bg-rain.js 给 body 加 .no-webgl） */
-  body.no-webgl .bg-fallback { opacity: .95; filter: blur(10px) saturate(1.05) brightness(.82); }
+  /* 无 WebGL 时只显示静态模糊图（js/bg-snow.js 给 body 加 .no-webgl） */
+  body.no-webgl .bg-fallback { opacity: .95; filter: blur(10px) saturate(1.05) brightness(.6) contrast(1.05); }
 
   /* ============ 主容器 ============ */
   #app {
     position: relative; z-index: 1;
     min-height: 100vh;
+    min-height: 100dvh;
     opacity: 0;
     transform: scale(.99);
     filter: blur(6px);
@@ -444,89 +443,103 @@
   }
   .toast.show { opacity: 1; }
 
-  /* ============ 开屏锁屏（毛玻璃） ============ */
+  /* ============ 开屏锁屏（赛博禅意 · 毛玻璃框） ============ */
   .sys-wrap {
     position: fixed; inset: 0; z-index: 100;
     display: flex; flex-direction: column;
     justify-content: center; align-items: center;
     padding: calc(24px + var(--safe-top)) 20px calc(20px + var(--safe-bottom));
-    opacity: 0; transform: scale(.97);
-    transition: opacity .45s var(--ease-out), transform .45s var(--ease-out);
+    opacity: 0; transform: scale(.98);
+    transition: opacity .5s var(--ease-out), transform .5s var(--ease-out);
   }
   .sys-wrap.entered { opacity: 1; transform: scale(1); }
   .sys-wrap.leaving { opacity: 0; transform: scale(1); pointer-events: none; transition: opacity .4s var(--ease-in-out); }
 
-  .sys-header, .sys-footer { display: none; }
+  .sys-header, .sys-footer, .ambient-glow { display: none; }
   .brand { display: flex; align-items: center; gap: 8px; color: var(--text); }
   .brand-icon { width: 12px; height: 12px; border: 1.5px solid var(--text); border-radius: 3px; position: relative; }
   .brand-icon::after { content: ''; position: absolute; inset: 2.5px; background: var(--accent); }
   .sys-status { display: flex; align-items: center; gap: 7px; }
   .dot-status { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); animation: pulse 2s infinite; }
 
+  /* 长方形毛玻璃板：呼吸感 + 朦胧，衬托输入与进入，极简无气泡 */
   .sys-main {
     position: relative;
-    width: 100%; max-width: 360px;
-    display: flex; flex-direction: column; align-items: center; gap: 28px;
-    padding: 30px 10px;
-    background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
+    width: 100%; max-width: 340px;
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+    padding: 52px 30px 20px;
+    background: rgba(18, 18, 20, 0.26);
+    backdrop-filter: blur(24px) saturate(1.1);
+    -webkit-backdrop-filter: blur(24px) saturate(1.1);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 20px;
+    box-shadow:
+      0 24px 60px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
+      0 0 40px rgba(255, 255, 255, 0.04);
+    animation: panel-breathe 5.5s ease-in-out infinite;
   }
   .sys-main.shake { animation: shake .45s cubic-bezier(.36, .07, .19, .97) both; }
 
-  .ambient-glow { display: none; }
+  @keyframes panel-breathe {
+    0%, 100% { box-shadow: 0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08), 0 0 36px rgba(255,255,255,.03); }
+    50%      { box-shadow: 0 24px 60px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.13), 0 0 64px rgba(255,255,255,.08); }
+  }
 
-  .input-wrap { position: relative; width: 100%; }
+  /* 输入区：锁图标 + 密码输入，底部唯一一条下划线 */
+  .input-wrap {
+    position: relative; width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .input-icon { display: flex; color: rgba(255, 255, 255, 0.5); }
+  .input-icon svg { width: 16px; height: 16px; display: block; }
   .input-wrap input {
-    width: 100%; padding: 10px 0 16px;
-    text-align: center; color: var(--text);
-    font-size: 17px; font-weight: 500; letter-spacing: .14em; text-indent: .14em;
+    flex: 0 1 150px; min-width: 0;
+    padding: 10px 0 14px;
+    text-align: left; color: #fff;
+    font-size: 16px; font-weight: 400; letter-spacing: .18em;
+    background: transparent;
   }
-  .input-wrap input::placeholder {
-    color: rgba(172, 171, 170, 0.55);
-    font-size: 15px; font-weight: 400; letter-spacing: .18em;
-    filter: blur(.4px);
-  }
+  .input-wrap input::placeholder { color: transparent; }
   .underline {
     position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
-    width: 60px; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.12), transparent);
+    width: 210px; max-width: 82%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.16), transparent);
     transition: width .4s cubic-bezier(.2, .8, .2, 1), background .4s ease;
   }
   .input-wrap input:focus + .underline { width: 100%; background: linear-gradient(90deg, transparent, var(--accent), transparent); }
 
-  .enter-btn-wrap { width: 100%; }
+  /* 按钮区：箭头图标呼吸，无下方横线；下少上多 */
+  .enter-btn-wrap {
+    width: 100%; margin-top: 32px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
   .enter-btn {
-    width: 100%; padding: 14px; border-radius: 14px;
+    width: 100%; padding: 8px 0; border-radius: 10px;
     background: transparent; color: #fff;
-    font-size: 17px; font-weight: 800; letter-spacing: .18em;
-    transition: color .2s ease, transform .1s ease, opacity .2s ease;
+    font-size: 14px; font-weight: 500; letter-spacing: .12em;
+    display: flex; align-items: center; justify-content: center;
+    transition: color .25s ease, opacity .2s ease;
   }
-  .enter-btn:active { transform: scale(.98); opacity: .7; }
-  .enter-btn-wrap.loading .enter-btn { color: var(--text-dim); }
-  .enter-btn-wrap.error .enter-btn { color: var(--danger); }
-  .enter-btn-wrap.success .enter-btn { color: var(--accent); }
+  .enter-icon {
+    width: 22px; height: 22px; display: block;
+    animation: arrow-breathe 3.4s ease-in-out infinite;
+  }
+  .enter-btn:active { opacity: .5; }
+  .enter-btn-wrap.loading .enter-btn { color: rgba(255, 255, 255, 0.5); }
+  .enter-btn-wrap.error .enter-btn { color: #ff6b6b; }
+  .enter-btn-wrap.success .enter-btn { color: #fff; }
+  .enter-btn-wrap.loading .enter-icon,
+  .enter-btn-wrap.error .enter-icon,
+  .enter-btn-wrap.success .enter-icon { animation: none; }
 
-  .indicator-wrap {
-    display: flex; justify-content: center; align-items: center;
-    height: 8px; margin: 6px auto 0;
+  /* 箭头下方横线已去除，进度仅靠按钮文字百分比提示 */
+  .indicator-wrap { display: none; }
+
+  @keyframes arrow-breathe {
+    0%, 100% { opacity: .5; transform: translateX(-3px); }
+    50%      { opacity: 1;  transform: translateX(0); }
   }
-  .btn-dot {
-    display: block; width: 6px; height: 6px; border-radius: 50%;
-    background: #fff; opacity: .55;
-    animation: breathe 2.6s ease-in-out infinite;
-  }
-  .btn-progress { display: none; width: 0; height: 3px; background: var(--accent); border-radius: 3px; transition: width .1s linear; }
-  .enter-btn-wrap.loading .btn-dot,
-  .enter-btn-wrap.error .btn-dot,
-  .enter-btn-wrap.success .btn-dot { display: none; }
-  .enter-btn-wrap.loading .btn-progress,
-  .enter-btn-wrap.error .btn-progress,
-  .enter-btn-wrap.success .btn-progress { display: block; }
-  .enter-btn-wrap.error .btn-progress { background: var(--danger); }
 
   @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .5; transform: scale(.85); } }
   @keyframes breathe { 0%, 100% { opacity: .3; transform: scale(.85); } 50% { opacity: .75; transform: scale(1); } }
@@ -545,11 +558,35 @@
     .editor { padding: 28px; }
     .editor-inner { max-width: 680px; }
   }
+
+  /* ============ 移动端适配（小屏） ============ */
+  @media (max-width: 480px) {
+    .page { padding: 0 14px calc(166px + var(--safe-bottom)); }
+    .page-head { padding: 14px 4px 12px; }
+    .page-head h1 { font-size: 26px; letter-spacing: -.4px; }
+    .segmented { margin: calc(10px + var(--safe-top)) 0 12px; }
+    .segmented button { height: 36px; font-size: 13px; }
+    .search { height: 44px; margin-bottom: 12px; }
+    .note { padding: 14px; }
+    .note-meta-left { flex: 0 0 38px; gap: 8px; }
+    .title { font-size: 26px; padding-top: 16px; }
+    .content { min-height: 36vh; font-size: 15px; }
+    .row-2 { flex-direction: column; gap: 0; }
+    .place .p-name { flex: 0 0 88px; }
+    .editor { padding: 0; }
+    .editor-inner { border-radius: 0; max-width: 100%; border-left: none; border-right: none; }
+    .tabbar { width: calc(100% - 16px); bottom: calc(8px + var(--safe-bottom)); height: 58px; }
+    .tabbar button { font-size: 10px; }
+    .tabbar svg { width: 22px; height: 22px; }
+    .fab { width: 54px; height: 54px; right: 16px; bottom: calc(78px + var(--safe-bottom)); }
+    .fab svg { width: 24px; height: 24px; }
+    .empty { padding: 60px 16px; }
+  }
 </style>
 </head>
 <body>
 
-<!-- ===================== 背景（WebGL 雨滴水珠，Lume 风） ===================== -->
+<!-- ===================== 背景（WebGL 飘雪，叠加在背景图上） ===================== -->
 <div class="bg" aria-hidden="true">
   <div class="bg-fallback"></div>
   <canvas id="bgCanvas"></canvas>
@@ -573,15 +610,19 @@
     <div class="ambient-glow"></div>
 
     <div class="input-wrap">
-      <input type="password" id="pwdInput" placeholder="请输入访问密码" maxlength="20" autocomplete="off" spellcheck="false">
+      <span class="input-icon">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </span>
+      <input type="password" id="pwdInput" placeholder="" maxlength="20" autocomplete="off" spellcheck="false">
       <div class="underline"></div>
     </div>
 
     <div class="enter-btn-wrap" id="btnWrap">
-      <button class="enter-btn" id="unlockBtn">进入系统</button>
+      <button class="enter-btn" id="unlockBtn" aria-label="进入系统">
+        <svg class="enter-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
 
       <div class="indicator-wrap" id="indicatorWrap">
-        <div class="btn-dot"></div>
         <div class="btn-progress" id="btnProgress"></div>
       </div>
     </div>
@@ -696,7 +737,7 @@
 <script src="js/app.js"></script>
 <script src="js/notes.js"></script>
 <script src="js/library.js"></script>
-<script src="js/bg-rain.js"></script>
+<script src="js/bg-snow.js"></script>
 
 </body>
 </html>
